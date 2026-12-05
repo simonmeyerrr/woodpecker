@@ -4382,7 +4382,7 @@ type MockStore_ParameterCreate_Call struct {
 
 // ParameterCreate is a helper method to define mock.On call
 //   - parameter *model.Parameter
-func (_e *MockStore_Expecter) ParameterCreate(parameter interface{}) *MockStore_ParameterCreate_Call {
+func (_e *MockStore_Expecter) ParameterCreate(parameter any) *MockStore_ParameterCreate_Call {
 	return &MockStore_ParameterCreate_Call{Call: _e.mock.On("ParameterCreate", parameter)}
 }
 
@@ -4434,7 +4434,7 @@ type MockStore_ParameterDelete_Call struct {
 // ParameterDelete is a helper method to define mock.On call
 //   - repo *model.Repo
 //   - n int64
-func (_e *MockStore_Expecter) ParameterDelete(repo interface{}, n interface{}) *MockStore_ParameterDelete_Call {
+func (_e *MockStore_Expecter) ParameterDelete(repo any, n any) *MockStore_ParameterDelete_Call {
 	return &MockStore_ParameterDelete_Call{Call: _e.mock.On("ParameterDelete", repo, n)}
 }
 
@@ -4502,7 +4502,7 @@ type MockStore_ParameterFind_Call struct {
 // ParameterFind is a helper method to define mock.On call
 //   - repo *model.Repo
 //   - n int64
-func (_e *MockStore_Expecter) ParameterFind(repo interface{}, n interface{}) *MockStore_ParameterFind_Call {
+func (_e *MockStore_Expecter) ParameterFind(repo any, n any) *MockStore_ParameterFind_Call {
 	return &MockStore_ParameterFind_Call{Call: _e.mock.On("ParameterFind", repo, n)}
 }
 
@@ -4535,8 +4535,8 @@ func (_c *MockStore_ParameterFind_Call) RunAndReturn(run func(repo *model.Repo, 
 }
 
 // ParameterList provides a mock function for the type MockStore
-func (_mock *MockStore) ParameterList(repo *model.Repo, listOptions *model.ListOptionsWithAll) ([]*model.Parameter, error) {
-	ret := _mock.Called(repo, listOptions)
+func (_mock *MockStore) ParameterList(repo *model.Repo, listOptionsWithAll *model.ListOptionsWithAll) ([]*model.Parameter, error) {
+	ret := _mock.Called(repo, listOptionsWithAll)
 
 	if len(ret) == 0 {
 		panic("no return value specified for ParameterList")
@@ -4545,17 +4545,17 @@ func (_mock *MockStore) ParameterList(repo *model.Repo, listOptions *model.ListO
 	var r0 []*model.Parameter
 	var r1 error
 	if returnFunc, ok := ret.Get(0).(func(*model.Repo, *model.ListOptionsWithAll) ([]*model.Parameter, error)); ok {
-		return returnFunc(repo, listOptions)
+		return returnFunc(repo, listOptionsWithAll)
 	}
 	if returnFunc, ok := ret.Get(0).(func(*model.Repo, *model.ListOptionsWithAll) []*model.Parameter); ok {
-		r0 = returnFunc(repo, listOptions)
+		r0 = returnFunc(repo, listOptionsWithAll)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).([]*model.Parameter)
 		}
 	}
 	if returnFunc, ok := ret.Get(1).(func(*model.Repo, *model.ListOptionsWithAll) error); ok {
-		r1 = returnFunc(repo, listOptions)
+		r1 = returnFunc(repo, listOptionsWithAll)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -4569,12 +4569,12 @@ type MockStore_ParameterList_Call struct {
 
 // ParameterList is a helper method to define mock.On call
 //   - repo *model.Repo
-//   - listOptions *model.ListOptionsWithAll
-func (_e *MockStore_Expecter) ParameterList(repo interface{}, listOptions interface{}) *MockStore_ParameterList_Call {
-	return &MockStore_ParameterList_Call{Call: _e.mock.On("ParameterList", repo, listOptions)}
+//   - listOptionsWithAll *model.ListOptionsWithAll
+func (_e *MockStore_Expecter) ParameterList(repo any, listOptionsWithAll any) *MockStore_ParameterList_Call {
+	return &MockStore_ParameterList_Call{Call: _e.mock.On("ParameterList", repo, listOptionsWithAll)}
 }
 
-func (_c *MockStore_ParameterList_Call) Run(run func(repo *model.Repo, listOptions *model.ListOptionsWithAll)) *MockStore_ParameterList_Call {
+func (_c *MockStore_ParameterList_Call) Run(run func(repo *model.Repo, listOptionsWithAll *model.ListOptionsWithAll)) *MockStore_ParameterList_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 *model.Repo
 		if args[0] != nil {
@@ -4597,7 +4597,7 @@ func (_c *MockStore_ParameterList_Call) Return(parameters []*model.Parameter, er
 	return _c
 }
 
-func (_c *MockStore_ParameterList_Call) RunAndReturn(run func(repo *model.Repo, listOptions *model.ListOptionsWithAll) ([]*model.Parameter, error)) *MockStore_ParameterList_Call {
+func (_c *MockStore_ParameterList_Call) RunAndReturn(run func(repo *model.Repo, listOptionsWithAll *model.ListOptionsWithAll) ([]*model.Parameter, error)) *MockStore_ParameterList_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -4626,7 +4626,7 @@ type MockStore_ParameterUpdate_Call struct {
 
 // ParameterUpdate is a helper method to define mock.On call
 //   - parameter *model.Parameter
-func (_e *MockStore_Expecter) ParameterUpdate(parameter interface{}) *MockStore_ParameterUpdate_Call {
+func (_e *MockStore_Expecter) ParameterUpdate(parameter any) *MockStore_ParameterUpdate_Call {
 	return &MockStore_ParameterUpdate_Call{Call: _e.mock.On("ParameterUpdate", parameter)}
 }
 

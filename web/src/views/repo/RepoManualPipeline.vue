@@ -219,6 +219,9 @@ onMounted(async () => {
   loading.value = false;
 });
 
+// workflow requested via URL query; applied once the workflows of the branch are known
+let queryWorkflow: string | undefined;
+
 async function loadWorkflows(branch: string) {
   const allWorkflows = { text: i18n.t('repo.manual_pipeline.workflow.all'), value: '' };
   payload.value.workflow = '';
@@ -243,6 +246,9 @@ async function loadWorkflows(branch: string) {
     return;
   }
   workflows.value = [allWorkflows, ...data.map((e) => ({ text: e.name, value: e.name }))];
+  if (queryWorkflow !== undefined && data.some((e) => e.name === queryWorkflow)) {
+    payload.value.workflow = queryWorkflow;
+  }
   if (data.length === 0) {
     workflowsWarning.value = i18n.t('repo.manual_pipeline.no_manual_workflows');
   }
@@ -260,7 +266,8 @@ watch(
 
 // Prefill the form from URL query parameters, e.g.
 // /repos/1/manual?branch=main&DEPLOY_TARGET=production&AD_HOC_VAR=foo
-// `branch` selects the branch; keys matching a defined parameter prefill its widget
+// `branch` selects the branch, `message` fills the message and `workflow` selects the
+// workflow (if it exists on the branch); keys matching a defined parameter prefill its widget
 // (invalid values for the type are ignored so the default stays); everything else
 // lands in the additional variables editor. Values are only prefilled, the user
 // still has to submit the form.
@@ -268,6 +275,19 @@ function prefillFromQuery() {
   for (const [key, rawValue] of Object.entries(route.query)) {
     const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
     if (typeof value !== 'string') {
+      continue;
+    }
+
+    if (key === 'message') {
+      payload.value.message = value;
+      continue;
+    }
+
+    if (key === 'workflow') {
+      queryWorkflow = value;
+      if (workflows.value.some((workflow) => workflow.value === value)) {
+        payload.value.workflow = value;
+      }
       continue;
     }
 
