@@ -18,7 +18,6 @@ package builder
 import (
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -41,24 +40,45 @@ import (
 type PipelineBuilder struct {
 	Yamls               []*YamlFile
 	Envs                map[string]string
+	AdditionalEnvs      map[string]string
 	DefaultLabels       map[string]string
 	RepoTrusted         *metadata.TrustedConfiguration
 	TrustedClonePlugins []string
 	PrivilegedPlugins   []string
 	CompilerOptions     []compiler.Option
 	GetWorkflowMetadata func(workflow *Workflow) metadata.Metadata
+	// SelectedWorkflow, if set, limits to this workflow and its hard dependencies.
+	SelectedWorkflow string
+	// ListOnly reports the workflows that could run instead of building them.
+	ListOnly bool
 }
 
 func (b *PipelineBuilder) Build() (items []*Item, errorsAndWarnings error) {
 	b.Yamls = SortYamlFilesByName(b.Yamls)
 
-	pidSequence := 1
-
-	for _, y := range b.Yamls {
-		// matrix axes
-		axes, err := matrix.ParseString(string(y.Data))
+	yamls := b.Yamls
+	selected := SanitizePath(b.SelectedWorkflow)
+	if b.SelectedWorkflow != "" {
+		var err error
+		yamls, err = b.selectYamls(selected)
 		if err != nil {
 			return nil, err
+		}
+		if len(yamls) == 0 {
+			return nil, &pipeline_errors.PipelineError{
+				Type:    pipeline_errors.PipelineErrorTypeGeneric,
+				Message: fmt.Sprintf("selected workflow '%s' does not exist", b.SelectedWorkflow),
+			}
+		}
+	}
+
+	pidSequence := 1
+
+	for _, y := range yamls {
+		// matrix axes
+		axes, err := matrix.Parse(y.Data)
+		if err != nil {
+			return nil, compilerError(err, SanitizePath(y.Name))
 		}
 		if len(axes) == 0 {
 			axes = append(axes, matrix.Axis{})
@@ -93,6 +113,21 @@ func (b *PipelineBuilder) Build() (items []*Item, errorsAndWarnings error) {
 
 	items = filterMissingDependencies(items)
 
+	// workflows in a cycle would wait for each other in the queue forever
+	if cycle := findDependencyCycle(items); cycle != nil {
+		return nil, multierr.Append(errorsAndWarnings, &pipeline_errors.PipelineError{
+			Type:    pipeline_errors.PipelineErrorTypeCompiler,
+			Message: fmt.Sprintf("workflow dependency cycle: %s", strings.Join(cycle, " -> ")),
+		})
+	}
+
+	if b.SelectedWorkflow != "" && !ContainsItemWithName(selected, items) {
+		return nil, multierr.Append(errorsAndWarnings, &pipeline_errors.PipelineError{
+			Type:    pipeline_errors.PipelineErrorTypeGeneric,
+			Message: fmt.Sprintf("selected workflow '%s' does not match its conditions or misses a dependency", b.SelectedWorkflow),
+		})
+	}
+
 	return items, errorsAndWarnings
 }
 
@@ -100,47 +135,44 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 	workflowMetadata := b.GetWorkflowMetadata(workflow)
 	environ := b.environmentVariables(workflowMetadata, axis)
 
-	// add global environment variables for substituting
-	for k, v := range b.Envs {
-		if _, exists := environ[k]; exists {
-			// don't override existing values
-			continue
-		}
-		environ[k] = v
-	}
-
 	// substitute vars
 	substituted, err := metadata.EnvVarSubst(data, environ)
 	if err != nil {
-		return nil, multierr.Append(errorsAndWarnings, err)
+		return nil, compilerError(err, workflow.Name)
 	}
 
 	// parse yaml pipeline
 	parsed, err := yaml.ParseString(substituted)
 	if err != nil {
-		return nil, &pipeline_errors.PipelineError{Message: err.Error(), Type: pipeline_errors.PipelineErrorTypeCompiler}
+		return nil, compilerError(err, workflow.Name)
 	}
 
 	// lint pipeline
-	errorsAndWarnings = multierr.Append(errorsAndWarnings, linter.New(
-		linter.WithTrusted(linter.TrustedConfiguration{
-			Network:  b.RepoTrusted.Network,
-			Volumes:  b.RepoTrusted.Volumes,
-			Security: b.RepoTrusted.Security,
-		}),
-		linter.PrivilegedPlugins(b.PrivilegedPlugins),
-		linter.WithTrustedClonePlugins(b.TrustedClonePlugins),
-	).Lint([]*linter.WorkflowConfig{{
-		Workflow:  parsed,
-		File:      workflow.Name,
-		RawConfig: data,
-	}}))
-	if pipeline_errors.HasBlockingErrors(errorsAndWarnings) {
-		return nil, errorsAndWarnings
+	if !b.ListOnly {
+		errorsAndWarnings = multierr.Append(errorsAndWarnings, linter.New(
+			linter.WithTrusted(linter.TrustedConfiguration{
+				Network:  b.RepoTrusted.Network,
+				Volumes:  b.RepoTrusted.Volumes,
+				Security: b.RepoTrusted.Security,
+			}),
+			linter.PrivilegedPlugins(b.PrivilegedPlugins),
+			linter.WithTrustedClonePlugins(b.TrustedClonePlugins),
+		).Lint([]*linter.WorkflowConfig{{
+			Workflow:  parsed,
+			File:      workflow.Name,
+			RawConfig: data,
+		}}))
+		if pipeline_errors.HasBlockingErrors(errorsAndWarnings) {
+			return nil, errorsAndWarnings
+		}
 	}
 
 	// checking if filtered.
-	if match, err := parsed.When.Match(workflowMetadata, true, environ); !match && err == nil {
+	whenMatch := parsed.When.Match
+	if b.ListOnly {
+		whenMatch = parsed.When.MatchIgnoringEvaluate
+	}
+	if match, err := whenMatch(workflowMetadata, true, environ); !match && err == nil {
 		log.Debug().Str("pipeline", workflow.Name).Msg(
 			"marked as skipped, does not match metadata",
 		)
@@ -152,13 +184,16 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 		return nil, multierr.Append(errorsAndWarnings, err)
 	}
 
-	ir, err := b.toInternalRepresentation(parsed, environ, workflowMetadata, workflow.ID)
-	if err != nil {
-		return nil, multierr.Append(errorsAndWarnings, err)
-	}
+	var ir *backend_types.Config
+	if !b.ListOnly {
+		ir, err = b.toInternalRepresentation(parsed, axis, workflowMetadata, workflow.ID)
+		if err != nil {
+			return nil, multierr.Append(errorsAndWarnings, compilerError(err, workflow.Name))
+		}
 
-	if len(ir.Stages) == 0 {
-		return nil, nil
+		if len(ir.Stages) == 0 {
+			return nil, nil
+		}
 	}
 
 	item = &Item{
@@ -177,11 +212,13 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 		maps.Copy(item.Labels, b.DefaultLabels)
 	}
 
-	if !slices.Contains(item.RunsOn, "failure") && parsed.When.IncludesStatusFailure(workflowMetadata, true, environ) {
-		item.RunsOn = append(item.RunsOn, "failure")
-	}
-	if !slices.Contains(item.RunsOn, "success") && parsed.When.IncludesStatusFailure(workflowMetadata, true, environ) {
-		item.RunsOn = append(item.RunsOn, "success")
+	if len(item.RunsOn) == 0 {
+		if parsed.When.IncludesStatusFailure(workflowMetadata, true, environ) {
+			item.RunsOn = append(item.RunsOn, "failure")
+		}
+		if parsed.When.IncludesStatusSuccess(workflowMetadata, true, environ) {
+			item.RunsOn = append(item.RunsOn, "success")
+		}
 	}
 
 	// "woodpecker-ci.org" namespace is reserved for internal use — drop any
@@ -211,14 +248,34 @@ func (b *PipelineBuilder) genItemForWorkflow(workflow *Workflow, axis matrix.Axi
 func (b *PipelineBuilder) environmentVariables(metadata metadata.Metadata, axis matrix.Axis) map[string]string {
 	environ := metadata.Environ()
 	maps.Copy(environ, axis)
+
+	// add additional environment variables for substituting
+	for k, v := range b.AdditionalEnvs {
+		if _, exists := environ[k]; exists {
+			// don't override existing values
+			continue
+		}
+		environ[k] = v
+	}
+
+	// add global environment variables for substituting
+	for k, v := range b.Envs {
+		if _, exists := environ[k]; exists {
+			// don't override existing values
+			continue
+		}
+		environ[k] = v
+	}
+
 	return environ
 }
 
-func (b *PipelineBuilder) toInternalRepresentation(parsed *yaml_types.Workflow, environ map[string]string, metadata metadata.Metadata, workflowID int64) (*backend_types.Config, error) {
+func (b *PipelineBuilder) toInternalRepresentation(parsed *yaml_types.Workflow, axis map[string]string, metadata metadata.Metadata, workflowID int64) (*backend_types.Config, error) {
 	options := []compiler.Option{}
 	options = append(
 		options,
-		compiler.WithEnviron(environ),
+		compiler.WithNonPluginEnviron(axis),
+		compiler.WithNonPluginEnviron(b.AdditionalEnvs),
 		compiler.WithEnviron(b.Envs),
 		compiler.WithEscalated(b.PrivilegedPlugins...),
 		compiler.WithTrustedClonePlugins(b.TrustedClonePlugins),

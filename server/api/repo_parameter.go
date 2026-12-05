@@ -42,7 +42,7 @@ import (
 //	@Param			perPage			query	int		false	"for response pagination, max items per page"	default(50)
 func GetParameterList(c *gin.Context) {
 	repo := session.Repo(c)
-	list, err := store.FromContext(c).ParameterList(repo, session.Pagination(c))
+	list, err := store.FromContext(c).ParameterList(repo, session.Pagination(c).All())
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Error getting parameter list. %s", err)
 		return

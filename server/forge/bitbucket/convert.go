@@ -21,6 +21,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/rs/zerolog/log"
 	"golang.org/x/oauth2"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge/bitbucket/internal"
@@ -31,17 +32,23 @@ const (
 	statusPending = "INPROGRESS" // cspell:disable-line
 	statusSuccess = "SUCCESSFUL"
 	statusFailure = "FAILED"
+	statusStopped = "STOPPED"
 )
 
 // convertStatus is a helper function used to convert a Woodpecker status to a
 // Bitbucket commit status.
 func convertStatus(status model.StatusValue) string {
 	switch status {
-	case model.StatusPending, model.StatusRunning, model.StatusBlocked:
+	case model.StatusPending, model.StatusRunning, model.StatusBlocked, model.StatusCreated:
 		return statusPending
 	case model.StatusSuccess:
 		return statusSuccess
+	case model.StatusFailure, model.StatusKilled, model.StatusError, model.StatusDeclined:
+		return statusFailure
+	case model.StatusSkipped, model.StatusCanceled:
+		return statusStopped
 	default:
+		log.Warn().Str("status", string(status)).Msg("unknown pipeline status")
 		return statusFailure
 	}
 }
@@ -49,15 +56,21 @@ func convertStatus(status model.StatusValue) string {
 // convertRepo is a helper function used to convert a Bitbucket repository
 // structure to the common Woodpecker repository structure.
 func convertRepo(from *internal.Repo, perm *internal.RepoPerm) *model.Repo {
+	owner, name, _ := strings.Cut(from.FullName, "/")
+	visibility := model.VisibilityPublic
+	if from.IsPrivate {
+		visibility = model.VisibilityPrivate
+	}
 	repo := model.Repo{
 		ForgeRemoteID: model.ForgeRemoteID(from.UUID),
 		Clone:         cloneLink(from),
 		CloneSSH:      sshCloneLink(from),
-		Owner:         strings.Split(from.FullName, "/")[0],
-		Name:          strings.Split(from.FullName, "/")[1],
+		Owner:         owner,
+		Name:          name,
 		FullName:      from.FullName,
 		ForgeURL:      from.Links.HTML.Href,
 		IsSCMPrivate:  from.IsPrivate,
+		Visibility:    visibility,
 		Avatar:        from.Owner.Links.Avatar.Href,
 		Branch:        from.MainBranch.Name,
 		Perm:          convertPerm(perm),

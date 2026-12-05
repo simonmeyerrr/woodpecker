@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/neticdk/go-bitbucket/bitbucket"
+	"github.com/rs/zerolog/log"
 	"golang.org/x/oauth2"
 
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
@@ -28,11 +29,16 @@ import (
 
 func convertStatus(status model.StatusValue) bitbucket.BuildStatusState {
 	switch status {
-	case model.StatusPending, model.StatusRunning:
+	case model.StatusPending, model.StatusRunning, model.StatusCreated:
 		return bitbucket.BuildStatusStateInProgress
 	case model.StatusSuccess:
 		return bitbucket.BuildStatusStateSuccessful
+	case model.StatusFailure, model.StatusKilled, model.StatusError, model.StatusDeclined, model.StatusBlocked:
+		return bitbucket.BuildStatusStateFailed
+	case model.StatusSkipped, model.StatusCanceled:
+		return bitbucket.BuildStatusStateCancelled
 	default:
+		log.Warn().Str("status", string(status)).Msg("unknown pipeline status")
 		return bitbucket.BuildStatusStateFailed
 	}
 }
@@ -51,12 +57,17 @@ func anonymizeLink(link string) (href string) {
 }
 
 func convertRepo(from *bitbucket.Repository, perm *model.Perm, branch string) *model.Repo {
+	visibility := model.VisibilityPrivate
+	if from.Public {
+		visibility = model.VisibilityPublic
+	}
 	r := &model.Repo{
 		ForgeRemoteID: convertID(from.ID),
 		Name:          from.Slug,
 		Owner:         from.Project.Key,
 		Branch:        branch,
 		IsSCMPrivate:  true, // Since we have to use Netrc it has to always be private :/ TODO: Is this really true?
+		Visibility:    visibility,
 		FullName:      fmt.Sprintf("%s/%s", from.Project.Key, from.Slug),
 		Perm:          perm,
 		PREnabled:     true,
@@ -176,9 +187,6 @@ func bitbucketAvatarURL(baseURL, slug string) string {
 }
 
 func convertListOptions(p *model.ListOptions) bitbucket.ListOptions {
-	if p.All {
-		return bitbucket.ListOptions{}
-	}
 	return bitbucket.ListOptions{Limit: uint(p.PerPage), Start: uint((p.Page - 1) * p.PerPage)}
 }
 

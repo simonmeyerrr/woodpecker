@@ -119,7 +119,7 @@ func TestParameterList(t *testing.T) {
 		Type:   model.ParameterTypeString,
 	}))
 
-	list, err := store.ParameterList(&model.Repo{ID: 1}, &model.ListOptions{All: true})
+	list, err := store.ParameterList(&model.Repo{ID: 1}, &model.ListOptionsWithAll{All: true})
 	assert.NoError(t, err)
 	assert.Len(t, list, 2)
 	assert.Equal(t, "A_FIRST", list[0].Name)

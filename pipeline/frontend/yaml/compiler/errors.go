@@ -14,7 +14,10 @@
 
 package compiler
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 type ErrExtraHostFormat struct {
 	host string
@@ -57,12 +60,25 @@ func (*ErrStepFilteredDependency) Is(target error) bool {
 	return ok
 }
 
+type ErrStepDuplicateName struct {
+	name string
+}
+
+func (err *ErrStepDuplicateName) Error() string {
+	return fmt.Sprintf("step name '%s' is used more than once, step names must be unique to be referenced by 'depends_on'", err.name)
+}
+
+func (*ErrStepDuplicateName) Is(target error) bool {
+	_, ok := target.(*ErrStepDuplicateName)
+	return ok
+}
+
 type ErrStepDependencyCycle struct {
 	path []string
 }
 
 func (err *ErrStepDependencyCycle) Error() string {
-	return fmt.Sprintf("cycle detected: %v", err.path)
+	return fmt.Sprintf("step dependency cycle: %s -> %s", strings.Join(err.path, " -> "), err.path[0])
 }
 
 func (*ErrStepDependencyCycle) Is(target error) bool {

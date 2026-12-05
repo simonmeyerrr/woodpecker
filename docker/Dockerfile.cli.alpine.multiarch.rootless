@@ -1,17 +1,17 @@
-FROM --platform=$BUILDPLATFORM docker.io/golang:1.26 AS build
+FROM --platform=$BUILDPLATFORM docker.io/golang:1.27 AS build
 
 WORKDIR /src
 COPY . .
 ARG TARGETOS TARGETARCH CI_COMMIT_SHA CI_COMMIT_TAG CI_COMMIT_BRANCH
 RUN --mount=type=cache,target=/root/.cache/go-build \
     --mount=type=cache,target=/go/pkg \
-    make build-cli
+    CGO_ENABLED=0 make build-cli
 
-FROM docker.io/alpine:3.24
+FROM docker.io/alpine:3.25
 
 WORKDIR /woodpecker
 
-RUN apk add -U --no-cache ca-certificates && \
+RUN apk add -U --no-cache ca-certificates tzdata && \
   adduser -u 1000 -g 1000 -D woodpecker
 
 ENV GODEBUG=netdns=go
