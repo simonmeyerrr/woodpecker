@@ -54,6 +54,8 @@ https://ci.example.com/repos/42/manual?branch=main&DEPLOY_TARGET=production&SOME
 ```
 
 - `branch` selects the branch (if it exists).
+- `message` fills the pipeline message.
+- `workflow` selects the workflow to run (if it exists on the selected branch).
 - A key matching a defined parameter prefills its widget. Values that are invalid for the parameter type are ignored.
 - Any other key prefills the additional variables editor.
 

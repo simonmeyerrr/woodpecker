@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	mock "github.com/stretchr/testify/mock"
+	"go.woodpecker-ci.org/woodpecker/v3/pipeline/frontend/metadata"
 	"go.woodpecker-ci.org/woodpecker/v3/server/forge/types"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 )
@@ -19,10 +20,19 @@ func NewMockForge(t interface {
 	mock.TestingT
 	Cleanup(func())
 }) *MockForge {
+	if helper, ok := t.(interface{ Helper() }); ok {
+		helper.Helper()
+	}
+
 	mock := &MockForge{}
 	mock.Mock.Test(t)
 
-	t.Cleanup(func() { mock.AssertExpectations(t) })
+	t.Cleanup(func() {
+		if helper, ok := t.(interface{ Helper() }); ok {
+			helper.Helper()
+		}
+		mock.AssertExpectations(t)
+	})
 
 	return mock
 }
@@ -67,7 +77,7 @@ type MockForge_Activate_Call struct {
 //   - u *model.User
 //   - r *model.Repo
 //   - link string
-func (_e *MockForge_Expecter) Activate(ctx interface{}, u interface{}, r interface{}, link interface{}) *MockForge_Activate_Call {
+func (_e *MockForge_Expecter) Activate(ctx any, u any, r any, link any) *MockForge_Activate_Call {
 	return &MockForge_Activate_Call{Call: _e.mock.On("Activate", ctx, u, r, link)}
 }
 
@@ -147,7 +157,7 @@ type MockForge_BranchHead_Call struct {
 //   - u *model.User
 //   - r *model.Repo
 //   - branch string
-func (_e *MockForge_Expecter) BranchHead(ctx interface{}, u interface{}, r interface{}, branch interface{}) *MockForge_BranchHead_Call {
+func (_e *MockForge_Expecter) BranchHead(ctx any, u any, r any, branch any) *MockForge_BranchHead_Call {
 	return &MockForge_BranchHead_Call{Call: _e.mock.On("BranchHead", ctx, u, r, branch)}
 }
 
@@ -227,7 +237,7 @@ type MockForge_Branches_Call struct {
 //   - u *model.User
 //   - r *model.Repo
 //   - p *model.ListOptions
-func (_e *MockForge_Expecter) Branches(ctx interface{}, u interface{}, r interface{}, p interface{}) *MockForge_Branches_Call {
+func (_e *MockForge_Expecter) Branches(ctx any, u any, r any, p any) *MockForge_Branches_Call {
 	return &MockForge_Branches_Call{Call: _e.mock.On("Branches", ctx, u, r, p)}
 }
 
@@ -269,6 +279,94 @@ func (_c *MockForge_Branches_Call) RunAndReturn(run func(ctx context.Context, u 
 	return _c
 }
 
+// Close provides a mock function for the type MockForge
+func (_mock *MockForge) Close() error {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Close")
+	}
+
+	var r0 error
+	if returnFunc, ok := ret.Get(0).(func() error); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Error(0)
+	}
+	return r0
+}
+
+// MockForge_Close_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Close'
+type MockForge_Close_Call struct {
+	*mock.Call
+}
+
+// Close is a helper method to define mock.On call
+func (_e *MockForge_Expecter) Close() *MockForge_Close_Call {
+	return &MockForge_Close_Call{Call: _e.mock.On("Close")}
+}
+
+func (_c *MockForge_Close_Call) Run(run func()) *MockForge_Close_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockForge_Close_Call) Return(err error) *MockForge_Close_Call {
+	_c.Call.Return(err)
+	return _c
+}
+
+func (_c *MockForge_Close_Call) RunAndReturn(run func() error) *MockForge_Close_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
+// Config provides a mock function for the type MockForge
+func (_mock *MockForge) Config() metadata.Forge {
+	ret := _mock.Called()
+
+	if len(ret) == 0 {
+		panic("no return value specified for Config")
+	}
+
+	var r0 metadata.Forge
+	if returnFunc, ok := ret.Get(0).(func() metadata.Forge); ok {
+		r0 = returnFunc()
+	} else {
+		r0 = ret.Get(0).(metadata.Forge)
+	}
+	return r0
+}
+
+// MockForge_Config_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'Config'
+type MockForge_Config_Call struct {
+	*mock.Call
+}
+
+// Config is a helper method to define mock.On call
+func (_e *MockForge_Expecter) Config() *MockForge_Config_Call {
+	return &MockForge_Config_Call{Call: _e.mock.On("Config")}
+}
+
+func (_c *MockForge_Config_Call) Run(run func()) *MockForge_Config_Call {
+	_c.Call.Run(func(args mock.Arguments) {
+		run()
+	})
+	return _c
+}
+
+func (_c *MockForge_Config_Call) Return(forge metadata.Forge) *MockForge_Config_Call {
+	_c.Call.Return(forge)
+	return _c
+}
+
+func (_c *MockForge_Config_Call) RunAndReturn(run func() metadata.Forge) *MockForge_Config_Call {
+	_c.Call.Return(run)
+	return _c
+}
+
 // Deactivate provides a mock function for the type MockForge
 func (_mock *MockForge) Deactivate(ctx context.Context, u *model.User, r *model.Repo, link string) error {
 	ret := _mock.Called(ctx, u, r, link)
@@ -296,7 +394,7 @@ type MockForge_Deactivate_Call struct {
 //   - u *model.User
 //   - r *model.Repo
 //   - link string
-func (_e *MockForge_Expecter) Deactivate(ctx interface{}, u interface{}, r interface{}, link interface{}) *MockForge_Deactivate_Call {
+func (_e *MockForge_Expecter) Deactivate(ctx any, u any, r any, link any) *MockForge_Deactivate_Call {
 	return &MockForge_Deactivate_Call{Call: _e.mock.On("Deactivate", ctx, u, r, link)}
 }
 
@@ -377,7 +475,7 @@ type MockForge_Dir_Call struct {
 //   - r *model.Repo
 //   - b *model.Pipeline
 //   - dirName string
-func (_e *MockForge_Expecter) Dir(ctx interface{}, u interface{}, r interface{}, b interface{}, dirName interface{}) *MockForge_Dir_Call {
+func (_e *MockForge_Expecter) Dir(ctx any, u any, r any, b any, dirName any) *MockForge_Dir_Call {
 	return &MockForge_Dir_Call{Call: _e.mock.On("Dir", ctx, u, r, b, dirName)}
 }
 
@@ -463,7 +561,7 @@ type MockForge_File_Call struct {
 //   - r *model.Repo
 //   - b *model.Pipeline
 //   - fileName string
-func (_e *MockForge_Expecter) File(ctx interface{}, u interface{}, r interface{}, b interface{}, fileName interface{}) *MockForge_File_Call {
+func (_e *MockForge_Expecter) File(ctx any, u any, r any, b any, fileName any) *MockForge_File_Call {
 	return &MockForge_File_Call{Call: _e.mock.On("File", ctx, u, r, b, fileName)}
 }
 
@@ -511,8 +609,8 @@ func (_c *MockForge_File_Call) RunAndReturn(run func(ctx context.Context, u *mod
 }
 
 // Hook provides a mock function for the type MockForge
-func (_mock *MockForge) Hook(ctx context.Context, r *http.Request) (*model.Repo, *model.Pipeline, error) {
-	ret := _mock.Called(ctx, r)
+func (_mock *MockForge) Hook(ctx context.Context, r *http.Request, secret string) (*model.Repo, *model.Pipeline, error) {
+	ret := _mock.Called(ctx, r, secret)
 
 	if len(ret) == 0 {
 		panic("no return value specified for Hook")
@@ -521,25 +619,25 @@ func (_mock *MockForge) Hook(ctx context.Context, r *http.Request) (*model.Repo,
 	var r0 *model.Repo
 	var r1 *model.Pipeline
 	var r2 error
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *http.Request) (*model.Repo, *model.Pipeline, error)); ok {
-		return returnFunc(ctx, r)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *http.Request, string) (*model.Repo, *model.Pipeline, error)); ok {
+		return returnFunc(ctx, r, secret)
 	}
-	if returnFunc, ok := ret.Get(0).(func(context.Context, *http.Request) *model.Repo); ok {
-		r0 = returnFunc(ctx, r)
+	if returnFunc, ok := ret.Get(0).(func(context.Context, *http.Request, string) *model.Repo); ok {
+		r0 = returnFunc(ctx, r, secret)
 	} else {
 		if ret.Get(0) != nil {
 			r0 = ret.Get(0).(*model.Repo)
 		}
 	}
-	if returnFunc, ok := ret.Get(1).(func(context.Context, *http.Request) *model.Pipeline); ok {
-		r1 = returnFunc(ctx, r)
+	if returnFunc, ok := ret.Get(1).(func(context.Context, *http.Request, string) *model.Pipeline); ok {
+		r1 = returnFunc(ctx, r, secret)
 	} else {
 		if ret.Get(1) != nil {
 			r1 = ret.Get(1).(*model.Pipeline)
 		}
 	}
-	if returnFunc, ok := ret.Get(2).(func(context.Context, *http.Request) error); ok {
-		r2 = returnFunc(ctx, r)
+	if returnFunc, ok := ret.Get(2).(func(context.Context, *http.Request, string) error); ok {
+		r2 = returnFunc(ctx, r, secret)
 	} else {
 		r2 = ret.Error(2)
 	}
@@ -554,11 +652,12 @@ type MockForge_Hook_Call struct {
 // Hook is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *http.Request
-func (_e *MockForge_Expecter) Hook(ctx interface{}, r interface{}) *MockForge_Hook_Call {
-	return &MockForge_Hook_Call{Call: _e.mock.On("Hook", ctx, r)}
+//   - secret string
+func (_e *MockForge_Expecter) Hook(ctx any, r any, secret any) *MockForge_Hook_Call {
+	return &MockForge_Hook_Call{Call: _e.mock.On("Hook", ctx, r, secret)}
 }
 
-func (_c *MockForge_Hook_Call) Run(run func(ctx context.Context, r *http.Request)) *MockForge_Hook_Call {
+func (_c *MockForge_Hook_Call) Run(run func(ctx context.Context, r *http.Request, secret string)) *MockForge_Hook_Call {
 	_c.Call.Run(func(args mock.Arguments) {
 		var arg0 context.Context
 		if args[0] != nil {
@@ -568,9 +667,14 @@ func (_c *MockForge_Hook_Call) Run(run func(ctx context.Context, r *http.Request
 		if args[1] != nil {
 			arg1 = args[1].(*http.Request)
 		}
+		var arg2 string
+		if args[2] != nil {
+			arg2 = args[2].(string)
+		}
 		run(
 			arg0,
 			arg1,
+			arg2,
 		)
 	})
 	return _c
@@ -581,7 +685,7 @@ func (_c *MockForge_Hook_Call) Return(repo *model.Repo, pipeline *model.Pipeline
 	return _c
 }
 
-func (_c *MockForge_Hook_Call) RunAndReturn(run func(ctx context.Context, r *http.Request) (*model.Repo, *model.Pipeline, error)) *MockForge_Hook_Call {
+func (_c *MockForge_Hook_Call) RunAndReturn(run func(ctx context.Context, r *http.Request, secret string) (*model.Repo, *model.Pipeline, error)) *MockForge_Hook_Call {
 	_c.Call.Return(run)
 	return _c
 }
@@ -628,7 +732,7 @@ type MockForge_Login_Call struct {
 // Login is a helper method to define mock.On call
 //   - ctx context.Context
 //   - r *types.OAuthRequest
-func (_e *MockForge_Expecter) Login(ctx interface{}, r interface{}) *MockForge_Login_Call {
+func (_e *MockForge_Expecter) Login(ctx any, r any) *MockForge_Login_Call {
 	return &MockForge_Login_Call{Call: _e.mock.On("Login", ctx, r)}
 }
 
@@ -740,7 +844,7 @@ type MockForge_Netrc_Call struct {
 // Netrc is a helper method to define mock.On call
 //   - u *model.User
 //   - r *model.Repo
-func (_e *MockForge_Expecter) Netrc(u interface{}, r interface{}) *MockForge_Netrc_Call {
+func (_e *MockForge_Expecter) Netrc(u any, r any) *MockForge_Netrc_Call {
 	return &MockForge_Netrc_Call{Call: _e.mock.On("Netrc", u, r)}
 }
 
@@ -809,7 +913,7 @@ type MockForge_Org_Call struct {
 //   - ctx context.Context
 //   - u *model.User
 //   - org string
-func (_e *MockForge_Expecter) Org(ctx interface{}, u interface{}, org interface{}) *MockForge_Org_Call {
+func (_e *MockForge_Expecter) Org(ctx any, u any, org any) *MockForge_Org_Call {
 	return &MockForge_Org_Call{Call: _e.mock.On("Org", ctx, u, org)}
 }
 
@@ -883,7 +987,7 @@ type MockForge_OrgMembership_Call struct {
 //   - ctx context.Context
 //   - u *model.User
 //   - org string
-func (_e *MockForge_Expecter) OrgMembership(ctx interface{}, u interface{}, org interface{}) *MockForge_OrgMembership_Call {
+func (_e *MockForge_Expecter) OrgMembership(ctx any, u any, org any) *MockForge_OrgMembership_Call {
 	return &MockForge_OrgMembership_Call{Call: _e.mock.On("OrgMembership", ctx, u, org)}
 }
 
@@ -958,7 +1062,7 @@ type MockForge_PullRequests_Call struct {
 //   - u *model.User
 //   - r *model.Repo
 //   - p *model.ListOptions
-func (_e *MockForge_Expecter) PullRequests(ctx interface{}, u interface{}, r interface{}, p interface{}) *MockForge_PullRequests_Call {
+func (_e *MockForge_Expecter) PullRequests(ctx any, u any, r any, p any) *MockForge_PullRequests_Call {
 	return &MockForge_PullRequests_Call{Call: _e.mock.On("PullRequests", ctx, u, r, p)}
 }
 
@@ -1039,7 +1143,7 @@ type MockForge_Repo_Call struct {
 //   - remoteID model.ForgeRemoteID
 //   - owner string
 //   - name string
-func (_e *MockForge_Expecter) Repo(ctx interface{}, u interface{}, remoteID interface{}, owner interface{}, name interface{}) *MockForge_Repo_Call {
+func (_e *MockForge_Expecter) Repo(ctx any, u any, remoteID any, owner any, name any) *MockForge_Repo_Call {
 	return &MockForge_Repo_Call{Call: _e.mock.On("Repo", ctx, u, remoteID, owner, name)}
 }
 
@@ -1123,7 +1227,7 @@ type MockForge_Repos_Call struct {
 //   - ctx context.Context
 //   - u *model.User
 //   - p *model.ListOptions
-func (_e *MockForge_Expecter) Repos(ctx interface{}, u interface{}, p interface{}) *MockForge_Repos_Call {
+func (_e *MockForge_Expecter) Repos(ctx any, u any, p any) *MockForge_Repos_Call {
 	return &MockForge_Repos_Call{Call: _e.mock.On("Repos", ctx, u, p)}
 }
 
@@ -1188,7 +1292,7 @@ type MockForge_Status_Call struct {
 //   - r *model.Repo
 //   - b *model.Pipeline
 //   - p *model.Workflow
-func (_e *MockForge_Expecter) Status(ctx interface{}, u interface{}, r interface{}, b interface{}, p interface{}) *MockForge_Status_Call {
+func (_e *MockForge_Expecter) Status(ctx any, u any, r any, b any, p any) *MockForge_Status_Call {
 	return &MockForge_Status_Call{Call: _e.mock.On("Status", ctx, u, r, b, p)}
 }
 
@@ -1272,7 +1376,7 @@ type MockForge_Teams_Call struct {
 //   - ctx context.Context
 //   - u *model.User
 //   - p *model.ListOptions
-func (_e *MockForge_Expecter) Teams(ctx interface{}, u interface{}, p interface{}) *MockForge_Teams_Call {
+func (_e *MockForge_Expecter) Teams(ctx any, u any, p any) *MockForge_Teams_Call {
 	return &MockForge_Teams_Call{Call: _e.mock.On("Teams", ctx, u, p)}
 }
 
@@ -1305,50 +1409,6 @@ func (_c *MockForge_Teams_Call) Return(teams []*model.Team, err error) *MockForg
 }
 
 func (_c *MockForge_Teams_Call) RunAndReturn(run func(ctx context.Context, u *model.User, p *model.ListOptions) ([]*model.Team, error)) *MockForge_Teams_Call {
-	_c.Call.Return(run)
-	return _c
-}
-
-// URL provides a mock function for the type MockForge
-func (_mock *MockForge) URL() string {
-	ret := _mock.Called()
-
-	if len(ret) == 0 {
-		panic("no return value specified for URL")
-	}
-
-	var r0 string
-	if returnFunc, ok := ret.Get(0).(func() string); ok {
-		r0 = returnFunc()
-	} else {
-		r0 = ret.Get(0).(string)
-	}
-	return r0
-}
-
-// MockForge_URL_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'URL'
-type MockForge_URL_Call struct {
-	*mock.Call
-}
-
-// URL is a helper method to define mock.On call
-func (_e *MockForge_Expecter) URL() *MockForge_URL_Call {
-	return &MockForge_URL_Call{Call: _e.mock.On("URL")}
-}
-
-func (_c *MockForge_URL_Call) Run(run func()) *MockForge_URL_Call {
-	_c.Call.Run(func(args mock.Arguments) {
-		run()
-	})
-	return _c
-}
-
-func (_c *MockForge_URL_Call) Return(s string) *MockForge_URL_Call {
-	_c.Call.Return(s)
-	return _c
-}
-
-func (_c *MockForge_URL_Call) RunAndReturn(run func() string) *MockForge_URL_Call {
 	_c.Call.Return(run)
 	return _c
 }

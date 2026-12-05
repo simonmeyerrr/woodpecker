@@ -397,10 +397,7 @@
           "type": "boolean"
         },
         "failure": {
-          "description": "How to handle the failure of this step. Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#failure",
-          "type": "string",
-          "enum": ["fail", "ignore", "cancel"],
-          "default": "fail"
+          "$ref": "#/definitions/step_failure"
         },
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
@@ -458,10 +455,7 @@
           "type": "boolean"
         },
         "failure": {
-          "description": "How to handle the failure of this step. Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#failure",
-          "type": "string",
-          "enum": ["fail", "ignore"],
-          "default": "fail"
+          "$ref": "#/definitions/step_failure"
         },
         "backend_options": {
           "$ref": "#/definitions/step_backend_options"
@@ -716,6 +710,12 @@
       "description": "Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#directory",
       "type": "string"
     },
+    "step_failure": {
+      "description": "How to handle the failure of this step. Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#failure",
+      "type": "string",
+      "enum": ["fail", "ignore", "cancel"],
+      "default": "fail"
+    },
     "step_backend_options": {
       "description": "Advanced options for the different agent backends. Read more: https://woodpecker-ci.org/docs/usage/workflow-syntax#backend_options",
       "type": "object",
@@ -969,20 +969,35 @@
       "description": "Read more: https://woodpecker-ci.org/docs/usage/services",
       "oneOf": [
         {
-          "type": "object",
-          "additionalProperties": {
-            "$ref": "#/definitions/service"
-          },
-          "minProperties": 1
+          "$ref": "#/definitions/services_map"
         },
         {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/service"
-          },
-          "minLength": 1
+          "$ref": "#/definitions/services_list"
         }
       ]
+    },
+    "services_map": {
+      "description": "Services keyed by name, where the map key is used as the service name. Read more: https://woodpecker-ci.org/docs/usage/services",
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/service"
+      },
+      "minProperties": 1
+    },
+    "services_list": {
+      "description": "Services as a list. There is no map key to take the name from, so each service must set `name` itself. Read more: https://woodpecker-ci.org/docs/usage/services",
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/service"
+          },
+          {
+            "required": ["name"]
+          }
+        ]
+      },
+      "minLength": 1
     },
     "service": {
       "description": "Read more: https://woodpecker-ci.org/docs/usage/services",
@@ -992,7 +1007,7 @@
       "required": ["image"],
       "properties": {
         "name": {
-          "description": "The name of the service. Can be used if using the array style services list",
+          "description": "The name of the service. It is used as the hostname other containers reach the service by, and is required when using the array style services list",
           "type": "string"
         },
         "image": {
@@ -1057,7 +1072,7 @@
       "additionalProperties": true
     },
     "matrix": {
-      "description": "Execute pipeline for each matrix combination. Read more: https://woodpecker-ci.org/docs/usage/matrix-workflows",
+      "description": "Execute pipeline for each matrix combination. Each axis supports at most 10 values and the include list is limited to 64 entries; the total matrix combination count is checked when parsing. Read more: https://woodpecker-ci.org/docs/usage/matrix-workflows",
       "type": "object",
       "properties": {
         "include": {
@@ -1065,7 +1080,7 @@
           "items": {
             "type": "object"
           },
-          "minLength": 1
+          "maxItems": 64
         }
       },
       "additionalProperties": {
@@ -1073,7 +1088,7 @@
         "items": {
           "type": ["boolean", "string", "number"]
         },
-        "minLength": 1
+        "maxItems": 10
       }
     },
     "labels": {

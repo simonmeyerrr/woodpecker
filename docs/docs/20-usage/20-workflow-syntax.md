@@ -522,6 +522,10 @@ steps:
 
 :::
 
+:::warning
+As soon as one step uses `depends_on`, steps are looked up by name, so all step names of the workflow must be unique. Duplicate names are rejected.
+:::
+
 ### `volumes`
 
 Woodpecker gives the ability to define Docker volumes in the YAML. You can use this parameter to mount files or folders on the host machine into your containers.
@@ -635,11 +639,13 @@ You can define labels for your workflow in order to select an agent to execute t
 
 To specify additional agent labels, check the [Agent configuration options](../30-administration/10-configuration/30-agent.md#agent_labels). The agents have at least four default labels: `platform=agent-os/agent-arch`, `hostname=my-agent`, `backend=docker` (type of agent backend) and `repo=*`. Agents can use an `*` as a placeholder for a label. For example, `repo=*` matches any repo.
 
+Administrators can additionally restrict an agent with [agent filters](../30-administration/10-configuration/30-agent.md#agent-filters), so a workflow might not be picked up by an agent even though its own labels match.
+
 Workflow labels with an empty value are ignored.
 By default, each workflow has at least the label `repo=your-user/your-repo-name`. If you have set the [platform attribute](#platform) for your workflow, it will also have a label such as `platform=your-os/your-arch`.
 
 :::warning
-Labels with the `woodpecker-ci.org` prefix are managed by Woodpecker and can not be set as part of the pipeline definition.
+Labels with the `woodpecker-ci.org` prefix are managed by Woodpecker and cannot be set as part of the pipeline definition.
 :::
 
 You can add additional labels as a key value map:
@@ -683,7 +689,10 @@ For more details and examples check the [Advanced usage docs](./90-advanced-usag
 
 ## `clone`
 
-Woodpecker automatically configures a default clone step if it is not explicitly defined. If you are using the `local` backend, the [plugin-git](https://github.com/woodpecker-ci/plugin-git) binary must be in your `$PATH` for the default clone step to work. If this is not the case, you can still write a manual clone step.
+Woodpecker automatically configures a default clone step if it is not explicitly defined.
+If you are using the `local` backend, the [plugin-git](https://github.com/woodpecker-ci/plugin-git) binary from your `$PATH` is used for the default clone step.
+If it is not in your `$PATH`, the agent downloads the release set by [`WOODPECKER_BACKEND_LOCAL_PLUGIN_GIT_VERSION`](../30-administration/10-configuration/11-backends/30-local.md#backend_local_plugin_git_version).
+You can also write a manual clone step.
 
 You can manually configure the clone step in your workflow to customize it:
 
@@ -800,6 +809,10 @@ depends_on:
     optional: true
 ```
 
+## `concurrency`
+
+By default, workflows run in parallel. See the [Concurrency section](./25-workflows.md#concurrency) for instructions on how to limit parallel execution of workflows.
+
 ## Advanced network options for steps
 
 :::warning
@@ -824,7 +837,7 @@ steps:
 Woodpecker gives the ability to configure privileged mode in the YAML. You can use this parameter to launch containers with escalated capabilities.
 
 :::info
-Privileged mode is only available to trusted repositories and for security reasons should only be used in private environments. See [project settings](./75-project-settings.md#trusted) to enable trusted mode.
+Privileged mode is only available to trusted repositories and for security reasons should only be used in private environments. See [project settings](./75-project-settings.md#trusted) to enable trusted mode. Also see [security boundaries](./17-security-boundaries.md#trusted-repositories).
 :::
 
 ```diff

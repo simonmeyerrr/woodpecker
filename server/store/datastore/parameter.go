@@ -38,7 +38,7 @@ func (s storage) ParameterFind(repo *model.Repo, id int64) (*model.Parameter, er
 	return parameter, wrapGet(s.engine.ID(id).Where("repo_id = ?", repo.ID).Get(parameter))
 }
 
-func (s storage) ParameterList(repo *model.Repo, p *model.ListOptions) ([]*model.Parameter, error) {
+func (s storage) ParameterList(repo *model.Repo, p *model.ListOptionsWithAll) ([]*model.Parameter, error) {
 	var parameters []*model.Parameter
 	return parameters, s.paginate(p).Where("repo_id = ?", repo.ID).OrderBy("display_order").OrderBy("name").Find(&parameters)
 }

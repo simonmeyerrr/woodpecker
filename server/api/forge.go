@@ -20,6 +20,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"go.woodpecker-ci.org/woodpecker/v3/server"
 	"go.woodpecker-ci.org/woodpecker/v3/server/model"
 	"go.woodpecker-ci.org/woodpecker/v3/server/router/middleware/session"
 	"go.woodpecker-ci.org/woodpecker/v3/server/store"
@@ -36,7 +37,7 @@ import (
 //	@Param		page			query	int		false	"for response pagination, page offset number"	default(1)
 //	@Param		perPage			query	int		false	"for response pagination, max items per page"	default(50)
 func GetForges(c *gin.Context) {
-	forges, err := store.FromContext(c).ForgeList(session.Pagination(c))
+	forges, err := store.FromContext(c).ForgeList(session.Pagination(c).All())
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Error getting forge list. %s", err)
 		return
@@ -119,9 +120,11 @@ func PatchForge(c *gin.Context) {
 	}
 	forge.URL = in.URL
 	forge.Type = in.Type
+	forge.Name = in.Name
 	forge.OAuthClientID = in.OAuthClientID
 	forge.OAuthHost = in.OAuthHost
 	forge.SkipVerify = in.SkipVerify
+	forge.Orgs = in.Orgs
 	forge.AdditionalOptions = in.AdditionalOptions
 	if in.OAuthClientSecret != "" {
 		forge.OAuthClientSecret = in.OAuthClientSecret
@@ -131,6 +134,10 @@ func PatchForge(c *gin.Context) {
 	if err != nil {
 		c.AbortWithStatus(http.StatusConflict)
 		return
+	}
+	// drop the cached forge, so the next use sets it up with the new config
+	if server.Config.Services.Manager != nil {
+		server.Config.Services.Manager.RemoveForge(forgeID)
 	}
 
 	c.JSON(http.StatusOK, forge)
@@ -157,10 +164,12 @@ func PostForge(c *gin.Context) {
 	forge := &model.Forge{
 		URL:               in.URL,
 		Type:              in.Type,
+		Name:              in.Name,
 		OAuthClientID:     in.OAuthClientID,
 		OAuthClientSecret: in.OAuthClientSecret,
 		OAuthHost:         in.OAuthHost,
 		SkipVerify:        in.SkipVerify,
+		Orgs:              in.Orgs,
 		AdditionalOptions: in.AdditionalOptions,
 	}
 	if err = store.FromContext(c).ForgeCreate(forge); err != nil {
@@ -197,6 +206,9 @@ func DeleteForge(c *gin.Context) {
 	if err = _store.ForgeDelete(forge); err != nil {
 		c.String(http.StatusInternalServerError, "Error deleting user. %s", err)
 		return
+	}
+	if server.Config.Services.Manager != nil {
+		server.Config.Services.Manager.RemoveForge(forgeID)
 	}
 	c.Status(http.StatusNoContent)
 }

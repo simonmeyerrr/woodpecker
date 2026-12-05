@@ -2,10 +2,21 @@
   <Panel v-if="!loading">
     <form @submit.prevent="triggerManualPipeline">
       <span class="text-wp-text-100 text-xl">{{ $t('repo.manual_pipeline.title') }}</span>
+
+      <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.message.title')">
+        <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.message.desc') }}</span>
+        <TextField :id="id" v-model="payload.message" :placeholder="$t('repo.manual_pipeline.message.title')" />
+      </InputField>
+
       <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.select_branch')">
         <SelectField :id="id" v-model="payload.branch" :options="branches" required />
       </InputField>
 
+      <InputField v-slot="{ id }" :label="$t('repo.manual_pipeline.workflow.title')">
+        <span class="text-wp-text-alt-100 mb-2 text-sm">{{ $t('repo.manual_pipeline.workflow.desc') }}</span>
+        <SelectField :id="id" v-model="payload.workflow" :options="workflows" />
+        <Warning v-if="workflowsWarning" class="mt-2 text-sm" :text="workflowsWarning" />
+      </InputField>
       <div v-if="parameters.length > 0">
         <span class="text-wp-text-100 text-lg">{{ $t('repo.manual_pipeline.parameters.title') }}</span>
         <InputField
@@ -51,6 +62,7 @@
           @update:is-valid="isVariablesValid = $event"
         />
       </InputField>
+
       <Button type="submit" :text="$t('repo.manual_pipeline.trigger')" :disabled="!isFormValid" />
     </form>
   </Panel>
@@ -61,12 +73,13 @@
 
 <script lang="ts" setup>
 import { useNotification } from '@kyvg/vue3-notification';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRoute, useRouter } from 'vue-router';
 
 import Button from '~/components/atomic/Button.vue';
 import Icon from '~/components/atomic/Icon.vue';
+import Warning from '~/components/atomic/Warning.vue';
 import Checkbox from '~/components/form/Checkbox.vue';
 import InputField from '~/components/form/InputField.vue';
 import KeyValueEditor from '~/components/form/KeyValueEditor.vue';
@@ -77,7 +90,7 @@ import useApiClient from '~/compositions/useApiClient';
 import { requiredInject } from '~/compositions/useInjectProvide';
 import { usePaginate } from '~/compositions/usePaginate';
 import { useWPTitle } from '~/compositions/useWPTitle';
-import type { Parameter } from '~/lib/api/types';
+import type { Parameter, WorkflowInfo } from '~/lib/api/types';
 
 defineProps<{
   open: boolean;
@@ -97,9 +110,13 @@ const repoPermissions = requiredInject('repo-permissions');
 const router = useRouter();
 const route = useRoute();
 const branches = ref<{ text: string; value: string }[]>([]);
-const payload = ref<{ branch: string; variables: Record<string, string> }>({
-  branch: 'main',
+const workflows = ref<{ text: string; value: string }[]>([]);
+const workflowsWarning = ref<string>();
+const payload = ref<{ message: string; branch: string; variables: Record<string, string>; workflow: string }>({
+  message: '',
+  branch: repo.value.default_branch,
   variables: {},
+  workflow: '',
 });
 
 const parameters = ref<Parameter[]>([]);
@@ -175,6 +192,7 @@ onMounted(async () => {
   if (!repoPermissions.value.push) {
     notifications.notify({ type: 'error', title: i18n.t('repo.settings.not_allowed') });
     await router.replace({ name: 'home' });
+    return;
   }
 
   const data = await usePaginate((page) => apiClient.getRepoBranches(repo.value.id, { page }));
@@ -201,9 +219,55 @@ onMounted(async () => {
   loading.value = false;
 });
 
+// workflow requested via URL query; applied once the workflows of the branch are known
+let queryWorkflow: string | undefined;
+
+async function loadWorkflows(branch: string) {
+  const allWorkflows = { text: i18n.t('repo.manual_pipeline.workflow.all'), value: '' };
+  payload.value.workflow = '';
+  workflows.value = [allWorkflows];
+  workflowsWarning.value = undefined;
+  if (branch === '') {
+    return;
+  }
+
+  let data: WorkflowInfo[] | undefined;
+  try {
+    data = await apiClient.getRepoWorkflows(repo.value.id, branch);
+  } catch (error) {
+    console.error('Failed to fetch repo workflows', error);
+  }
+
+  if (payload.value.branch !== branch) {
+    return;
+  }
+  if (data === undefined) {
+    workflowsWarning.value = i18n.t('repo.manual_pipeline.workflow.load_error');
+    return;
+  }
+  workflows.value = [allWorkflows, ...data.map((e) => ({ text: e.name, value: e.name }))];
+  if (queryWorkflow !== undefined && data.some((e) => e.name === queryWorkflow)) {
+    payload.value.workflow = queryWorkflow;
+  }
+  if (data.length === 0) {
+    workflowsWarning.value = i18n.t('repo.manual_pipeline.no_manual_workflows');
+  }
+}
+
+watch(
+  () => payload.value.branch,
+  (branch) => {
+    if (repoPermissions.value.push) {
+      void loadWorkflows(branch);
+    }
+  },
+  { immediate: true },
+);
+
 // Prefill the form from URL query parameters, e.g.
 // /repos/1/manual?branch=main&DEPLOY_TARGET=production&AD_HOC_VAR=foo
-// `branch` selects the branch; keys matching a defined parameter prefill its widget
+// `branch` selects the branch, `message` fills the message and `workflow` selects the
+// workflow (if it exists on the branch); keys matching a defined parameter prefill its widget
 // (invalid values for the type are ignored so the default stays); everything else
 // lands in the additional variables editor. Values are only prefilled, the user
 // still has to submit the form.
@@ -211,6 +275,19 @@ function prefillFromQuery() {
   for (const [key, rawValue] of Object.entries(route.query)) {
     const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
     if (typeof value !== 'string') {
+      continue;
+    }
+
+    if (key === 'message') {
+      payload.value.message = value;
+      continue;
+    }
+
+    if (key === 'workflow') {
+      queryWorkflow = value;
+      if (workflows.value.some((workflow) => workflow.value === value)) {
+        payload.value.workflow = value;
+      }
       continue;
     }
 

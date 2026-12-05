@@ -90,7 +90,7 @@ func PostHook(c *gin.Context) {
 			return "", err
 		}
 
-		return repo.Hash, nil
+		return repo.WebhookSecret, nil
 	})
 	if err != nil {
 		msg := "failure to parse token from hook"
@@ -117,8 +117,13 @@ func PostHook(c *gin.Context) {
 	// 2. Parse the webhook data
 	//
 
-	repoFromForge, pipelineFromForge, err := _forge.Hook(c, c.Request)
+	repoFromForge, pipelineFromForge, err := _forge.Hook(c, c.Request, repo.WebhookSecret)
 	if err != nil {
+		if errors.Is(err, types.ErrInvalidWebhookSignature) {
+			log.Warn().Str("repo", repo.FullName).Msg("ignoring hook: invalid webhook signature")
+			c.String(http.StatusForbidden, "invalid webhook signature")
+			return
+		}
 		if errors.Is(err, &types.ErrIgnoreEvent{}) {
 			msg := fmt.Sprintf("forge driver: %s", err)
 			log.Debug().Err(err).Msg(msg)
@@ -226,7 +231,12 @@ func PostHook(c *gin.Context) {
 		defer cancel()
 		pl, err = pipeline.Create(bgCtx, _store, repo, pipelineFromForge)
 		if err != nil {
-			log.Error().Err(err).Str("repo", repo.FullName).Msg("could not create pipeline from webhook")
+			// A filtered pipeline is an expected outcome, not a failure.
+			if errors.Is(err, pipeline.ErrFiltered) {
+				log.Debug().Str("repo", repo.FullName).Msg("webhook produced no matching workflows; skipped")
+			} else {
+				log.Error().Err(err).Str("repo", repo.FullName).Msg("could not create pipeline from webhook")
+			}
 		}
 		done <- struct{}{}
 	}()
